@@ -23,11 +23,12 @@ These rules apply to every explanation, doc, and review. The course material is 
 
 ## Repo layout
 
-- `courses-content/` holds **third-party course material**, copied from `../inno-fe-be-a1`. It is read-only; don't edit it unless asked.
-  - Path A: `courses-content/backend/A/1/en/`, with Russian originals in `../ru/`. Filenames are Russian even in `en/`. `config.json` gives the module order.
-  - The `X.Y.Z` files end with a `# Practical assignment` section: user stories, the HTTP contract, error cases, and non-functional requirements.
-- `my-learning/` holds the learner's material: topic docs written with Claude, plus their notes.
-- **The repo root** holds the NestJS project: `src/`, `test/`, the config files, Husky hooks (`.husky/`), and the CI workflow (`.github/workflows/ci.yml`). `courses-content/` and `my-learning/` sit beside it, and tooling must stay scoped away from them (see the Decisions log).
+- `THEORY/` holds all the study material, in two folders that must stay side by side, because the docs link to the course files with `../courses-content/…`:
+  - `THEORY/courses-content/` holds **third-party course material**, copied from `../inno-fe-be-a1`. It is read-only; don't edit it unless asked.
+    - Path A: `THEORY/courses-content/backend/A/1/en/`, with Russian originals in `../ru/`. Filenames are Russian even in `en/`. `config.json` gives the module order.
+    - The `X.Y.Z` files end with a `# Practical assignment` section: user stories, the HTTP contract, error cases, and non-functional requirements.
+  - `THEORY/my-learning/` holds the learner's material: topic docs written with Claude, plus their notes.
+- **The repo root** holds the NestJS project: `src/`, `test/`, the config files, Husky hooks (`.husky/`), and the CI workflow (`.github/workflows/ci.yml`). `THEORY/` sits beside it, and tooling must stay scoped away from it (see the Decisions log).
 
 ### Path A at a glance
 
@@ -43,7 +44,7 @@ Deliverable: one monolithic HTTP API with a relational database, access control,
 
 ## Skills
 
-- `/learn-topic <number|name>` writes or updates a topic doc in `my-learning/`. Its `SKILL.md` defines the doc structure. Follow it for every topic doc, even when the slash command isn't used.
+- `/learn-topic <number|name>` writes or updates a topic doc in `THEORY/my-learning/`. Its `SKILL.md` defines the doc structure. Follow it for every topic doc, even when the slash command isn't used.
 - `/review-my-code [task] [path|staged]` gives a mentor-style review against the task's contract. It hints and never edits.
 - The NestJS agent skills (`nestjs`, `nestjs-feature`, `nestjs-auth`, `nestjs-data`, `nestjs-testing`, `nestjs-production`) came from the Nest CLI into `.claude/skills/`. They are written for an agent that writes the code, so the mentor rules in this file win: use them as reference for accurate hints, not as permission to implement.
 
@@ -70,10 +71,11 @@ The learner builds it **themselves**. Don't scaffold or write project code unles
 Record the learner's choices here as they make them.
 
 - **Framework: NestJS.** Express appears only as the "under the hood" comparison.
-- **Location: the repo root.** Keep all tooling (tsconfig `include`, lint/format ignores, test roots, Nest `sourceRoot`) scoped to the project folders, so `courses-content/` and `my-learning/` are never picked up.
+- **Location: the repo root.** Keep all tooling (tsconfig `include`, lint/format ignores, test roots, Nest `sourceRoot`) scoped to the project folders, so `THEORY/` is never picked up.
+- **Study material: `THEORY/`.** `courses-content/` and `my-learning/` were moved from the repo root into this one folder, so the root reads as the NestJS project. Always move them together: the docs link to the course files with `../courses-content/…`.
 - **Database: PostgreSQL + Prisma 7, pinned** (`prisma@7`, `@prisma/client@7`). TypeORM appears only as a comparison; it's what the course boilerplate uses.
   - npm's `latest` tag now points at **Prisma 8 release candidates**, a rewrite with a different API (`contract.prisma`, `@prisma/orm-postgres`). Don't teach or install Prisma 8 unless the learner decides to switch.
-  - The reference setup is in `my-learning/0.1-databases.md` → "In code". Verify details against the v7 docs (`prisma.io/docs/guides/v7/…`), because Prisma's default docs pages increasingly describe v8.
+  - The reference setup is in `THEORY/my-learning/0.1-databases.md` → "In code". Verify details against the v7 docs (`prisma.io/docs/guides/v7/…`), because Prisma's default docs pages increasingly describe v8.
 - **Module system: ESM + Vitest, not CommonJS + Jest.** Nest 12's packages are ESM-only, and Jest can't load them from a CommonJS project, so the CommonJS scaffold's tests never ran. Rules that follow: relative imports end in `.js`, there is no `__dirname` (use `import.meta.dirname`), tests use `vi.fn()`, and a class that is injected is never imported with `import type`.
 - **Node: 20.20.2, pinned** in `.nvmrc`, `engines` (`>=20.19.0`) and `@types/node@^20`; CI reads `.nvmrc`. Node 20 is past end of life and the newest lint-staged (17) and commitlint (21) need Node 22, so they are pinned to lint-staged `^16` and commitlint `^20`. Before adding a package, check that its `engines` allow Node 20.19+. `EBADENGINE` warnings from Nest's CLI tooling (`@nestjs/schematics`, `@angular-devkit/*`, `commander`) are expected and harmless.
 - **Linter: oxlint** (the Nest 12 generator's default, type-aware, `.oxlintrc.json`) instead of ESLint, which the mentor's list names. It is flagged in the setup PR; switch to ESLint if the mentor asks. `typescript/no-floating-promises` is an error.

@@ -1,6 +1,6 @@
 ---
 name: learn-topic
-description: Write (or update) a comprehensive, beginner-friendly Markdown learning doc in my-learning/ for one path A course topic, e.g. "/learn-topic 0.3" or "/learn-topic idempotency". Use whenever the learner asks for a doc, notes, or explanation file for a course topic.
+description: Write (or update) a comprehensive, beginner-friendly Markdown learning doc in THEORY/my-learning/ for one path A course topic, e.g. "/learn-topic 0.3" or "/learn-topic idempotency". Use whenever the learner asks for a doc, notes, or explanation file for a course topic.
 argument-hint: <course number or topic name, e.g. 0.1 | 1.1.0 | middleware>
 ---
 
@@ -10,22 +10,22 @@ The reader is a React frontend developer learning backend for the first time, in
 
 ## 1. Find the source
 
-- Match `$ARGUMENTS` to a file in `courses-content/backend/A/1/en/`. Match by number prefix first (`0.3` → `0.3 Архитектуры Back End.md`), then by topic name against the English headings (filenames are in Russian). Use `config.json` in that folder for the module order and titles.
+- Match `$ARGUMENTS` to a file in `THEORY/courses-content/backend/A/1/en/`. Match by number prefix first (`0.3` → `0.3 Архитектуры Back End.md`), then by topic name against the English headings (filenames are in Russian). Use `config.json` in that folder for the module order and titles.
 - If the argument is ambiguous or matches nothing, list the closest candidates and ask which one.
 - Read the whole source file. If something in the English text reads oddly, compare it with the Russian original in `../ru/`.
 - Ignore all .NET and Python content.
 
 ## 2. Check what already exists
 
-- If `my-learning/` already has a doc for this topic, update and extend it. Don't create a duplicate. Keep any notes the learner added themselves.
-- Skim the docs already in `my-learning/`. Link to them instead of re-explaining concepts they cover, and reuse their terms so the series stays consistent.
+- If `THEORY/my-learning/` already has a doc for this topic, update and extend it. Don't create a duplicate. Keep any notes the learner added themselves.
+- Skim the docs already in `THEORY/my-learning/`. Link to them instead of re-explaining concepts they cover, and reuse their terms so the series stays consistent.
 
 ## 3. Plan the learning order (do this before writing)
 
 The learner finds the course hard to follow. Our docs must be systematic and must build up in strict dependency order.
 
 1. List every concept the topic needs, including ones the course takes for granted.
-2. Order them so that **each concept depends only on concepts before it**: in this doc or in an earlier `my-learning/` doc.
+2. Order them so that **each concept depends only on concepts before it**: in this doc or in an earlier `THEORY/my-learning/` doc.
 3. Any prerequisite not covered by an earlier doc goes into a **"Before we start"** primer at the top. Teach it there briefly but properly.
 4. Note where the course is ambiguous, vague, or out of order. The doc resolves each of those plainly (state the most reasonable reading where the course is unclear) and never repeats them.
 5. Plan the progression from simple to complete: the intuition first, then the simplest working version, then each added layer, until the topic is fully covered for Node.js/TS + NestJS.
@@ -38,7 +38,7 @@ Library APIs, package names, versions, and defaults change. Anything you're not 
 
 ## 5. Write the doc
 
-File: `my-learning/<course-number>-<english-kebab-topic>.md`, for example `my-learning/0.3-backend-architectures.md`. Follow any different layout the learner has already set up.
+File: `THEORY/my-learning/<course-number>-<english-kebab-topic>.md`, for example `THEORY/my-learning/0.3-backend-architectures.md`. Follow any different layout the learner has already set up.
 
 **Style**
 - Use plain, simple English with short sentences and paragraphs. Define each term the first time it appears, and **bold** it.

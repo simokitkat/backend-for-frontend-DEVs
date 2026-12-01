@@ -10,8 +10,8 @@ The learner is a React frontend developer building their **first backend project
 
 ## 1. Work out what to review
 
-- **Code:** if `$ARGUMENTS` names a path, review that path. `staged` means `git diff --cached`. Otherwise review all uncommitted work: `git diff HEAD` plus untracked files from `git status`, ignoring `courses-content/` and `my-learning/`. If nothing has changed, ask what to review.
-- **Task:** if `$ARGUMENTS` has a task number, read that task in `courses-content/backend/A/1/en/` (match by number prefix). Otherwise infer the task from the code (registration, auth, RBAC, and so on) and say which one you assumed.
+- **Code:** if `$ARGUMENTS` names a path, review that path. `staged` means `git diff --cached`. Otherwise review all uncommitted work: `git diff HEAD` plus untracked files from `git status`, ignoring `THEORY/`. If nothing has changed, ask what to review.
+- **Task:** if `$ARGUMENTS` has a task number, read that task in `THEORY/courses-content/backend/A/1/en/` (match by number prefix). Otherwise infer the task from the code (registration, auth, RBAC, and so on) and say which one you assumed.
 - Read the task's `# Practical assignment` section: user stories, contract, errors and constraints, audit/logs, and non-functional requirements. That is the spec you review against.
 - Read enough of the surrounding code (modules, entities, config, `main.ts`) to judge the change in context.
 
@@ -38,6 +38,6 @@ Use this structure:
 
   For each issue, give `file:line`, what is wrong, **why it matters on the backend** (one or two sentences, with a frontend comparison where one helps), and a **hint** toward the fix. Don't give a full rewrite. A short snippet is fine when the idea can't be explained without one.
 - **Contract checklist:** each requirement from the task marked ✅ done, ⚠️ partial, or ❌ missing.
-- **Learn next:** one or two concepts worth reading up on, linking to the matching doc in `my-learning/` if it exists, or suggesting `/learn-topic` if it doesn't.
+- **Learn next:** one or two concepts worth reading up on, linking to the matching doc in `THEORY/my-learning/` if it exists, or suggesting `/learn-topic` if it doesn't.
 
 Be direct and specific; skip generic advice. If something is a judgement call rather than a mistake, say so and explain the trade-off.
