@@ -13,6 +13,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       HUSKY: 0
+      DATABASE_URL: postgresql://app:app@localhost:5432/app_dev
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
