@@ -27,5 +27,3 @@ model User {
 
   @@map("users")
 }
-
-// write a model for produc

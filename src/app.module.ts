@@ -3,6 +3,7 @@ import { ConfigModule } from '@nestjs/config';
 import { envSchema } from './config/env.schema.js';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
+import { PrismaModule } from './prisma/prisma.module.js';
 
 @Module({
   imports: [
@@ -10,6 +11,7 @@ import { AppService } from './app.service.js';
       isGlobal: true,
       validationSchema: envSchema,
     }),
+    PrismaModule,
   ],
   controllers: [AppController],
   providers: [AppService],
