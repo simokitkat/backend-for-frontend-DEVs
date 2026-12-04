@@ -7,6 +7,6 @@ export class AuthController {
 
   @Post('register')
   register(@Body() body: { email: string; password: string }) {
-    return this.authService.registerUser(body.password);
+    return this.authService.registerUser(body);
   }
 }
