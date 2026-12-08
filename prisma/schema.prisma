@@ -17,13 +17,33 @@ enum UserStatus {
   active
 }
 
+enum ChallengeMethod {
+  otp
+  magic_link
+}
+
 model User {
-  id           String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  email        String     @unique
-  passwordHash String     @map("password_hash")
-  status       UserStatus @default(pending)
-  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz()
-  updatedAt    DateTime   @updatedAt @map("updated_at") @db.Timestamptz()
+  id                    String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email                 String                 @unique
+  passwordHash          String                 @map("password_hash")
+  status                UserStatus             @default(pending)
+  createdAt             DateTime               @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt             DateTime               @updatedAt @map("updated_at") @db.Timestamptz()
+  registrationChallenge RegistrationChallenge?
 
   @@map("users")
+}
+
+model RegistrationChallenge {
+  id         String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId     String          @unique @map("user_id") @db.Uuid
+  user       User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  method     ChallengeMethod
+  secretHash String          @unique @map("secret_hash")
+  expiresAt  DateTime        @map("expires_at") @db.Timestamptz()
+  lastSentAt DateTime        @map("last_sent_at") @db.Timestamptz()
+  attempts   Int             @default(0)
+  consumedAt DateTime?       @map("consumed_at") @db.Timestamptz()
+
+  @@map("registration_challenges")
 }
