@@ -7,6 +7,7 @@ export const envSchema = z.object({
   REGISTRATION_CONFIRMATION_METHOD: z
     .enum(['otp', 'magic_link'])
     .default('otp'),
+  SECRETS_HMAC_KEY: z.string().min(32),
 });
 
 export type Env = z.infer<typeof envSchema>;
