@@ -7,6 +7,7 @@ import { ConfigService } from '@nestjs/config';
 import { Env } from '../config/env.schema.js';
 import { randomUUID } from 'node:crypto';
 import { generateOtp, hashOtp } from './secrets.js';
+import { MailService } from '../mail/mail.service.js';
 
 const CODE_TTL_SECONDS = 600; // the code lives 10 minutes
 const RESEND_AFTER_SECONDS = 60; // a new code may be asked for after 1 minute
@@ -16,6 +17,7 @@ export class AuthService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly config: ConfigService<Env, true>,
+    private readonly mailer: MailService,
   ) {}
 
   async registerUser(body: RegisterBody) {
@@ -51,6 +53,8 @@ export class AuthService {
             },
           });
         });
+
+        await this.mailer.sendConfirmationCode(body.email, code);
 
         return {
           confirmationRequired: true,

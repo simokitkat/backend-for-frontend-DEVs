@@ -4,6 +4,7 @@ import request from 'supertest';
 import { App } from 'supertest/types.js';
 import { AppModule } from './../src/app.module.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
+import { MailService } from '../src/mail/mail.service.js';
 
 // Vitest moves this block above the imports, so the settings are set before AppModule reads them
 vi.hoisted(() => {
@@ -18,7 +19,10 @@ describe('POST /auth/register with confirmation on (e2e)', () => {
   beforeAll(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
-    }).compile();
+    })
+      .overrideProvider(MailService) // in this test, don't use the real MailService…
+      .useValue({ sendConfirmationCode: async () => {} }) // …use this object: same method name, sends nothing
+      .compile();
 
     app = moduleFixture.createNestApplication();
 

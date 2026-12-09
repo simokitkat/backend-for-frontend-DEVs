@@ -8,6 +8,9 @@ export const envSchema = z.object({
     .enum(['otp', 'magic_link'])
     .default('otp'),
   SECRETS_HMAC_KEY: z.string().min(32),
+  SMTP_HOST: z.string().nonempty(),
+  SMTP_PORT: z.coerce.number().min(1),
+  MAIL_FROM: z.string().email(),
 });
 
 export type Env = z.infer<typeof envSchema>;
