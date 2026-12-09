@@ -25,5 +25,6 @@ export default defineConfig({
       REGISTRATION_CONFIRMATION_ENABLED: 'false',
       SECRETS_HMAC_KEY: '0'.repeat(32), // blank: any made-up text of 32+ characters because the min is 32 as in env.schema.ts
     },
+    fileParallelism: false, // one test file at a time: they share one database
   },
 });
