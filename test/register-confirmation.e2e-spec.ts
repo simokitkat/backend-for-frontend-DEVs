@@ -16,12 +16,15 @@ describe('POST /auth/register with confirmation on (e2e)', () => {
   let app: INestApplication<App>;
   let prisma: PrismaService;
 
+  // a fake sendConfirmationCode that each test can control
+  const sendConfirmationCode = vi.fn(async () => {});
+
   beforeAll(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
     })
       .overrideProvider(MailService) // in this test, don't use the real MailService…
-      .useValue({ sendConfirmationCode: async () => {} }) // …use this object: same method name, sends nothing
+      .useValue({ sendConfirmationCode }) // …use this object: same method name, sends nothing (unless a test says otherwise)
       .compile();
 
     app = moduleFixture.createNestApplication();
@@ -92,5 +95,27 @@ describe('POST /auth/register with confirmation on (e2e)', () => {
     expect(second.status).toBe(409); // the email is taken
     expect(await prisma.user.count()).toBe(1); // still only the first user
     expect(await prisma.registrationChallenge.count()).toBe(1); // the failed attempt left no extra challenge
+  });
+
+  it('answers 503 when the email fails, keeps the rows, and a second try gets 409', async () => {
+    // the next email fails, like Mailpit being stopped; later calls succeed again
+    sendConfirmationCode.mockRejectedValueOnce(new Error('SMTP is down'));
+
+    const first = await request(app.getHttpServer())
+      .post('/auth/register')
+      .send(newUser);
+    expect(first.status).toBe(503); // the mail service is down, which is not a bug in our code (that would be 500)
+
+    // the transaction committed before the email, so the user is kept…
+    const user = await prisma.user.findUniqueOrThrow({
+      where: { email: newUser.email },
+    });
+    expect(user.status).toBe('pending'); // …still waiting for confirmation
+    expect(await prisma.registrationChallenge.count()).toBe(1); // …and so is the challenge (both or neither, S14)
+
+    const second = await request(app.getHttpServer())
+      .post('/auth/register')
+      .send(newUser);
+    expect(second.status).toBe(409); // the email is taken; the user's way forward is resend (S19)
   });
 });

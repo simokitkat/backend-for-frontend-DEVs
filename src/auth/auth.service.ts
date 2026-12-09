@@ -1,4 +1,8 @@
-import { ConflictException, Injectable } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import argon2 from 'argon2';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { Prisma } from '../generated/prisma/client.js';
@@ -54,7 +58,13 @@ export class AuthService {
           });
         });
 
-        await this.mailer.sendConfirmationCode(body.email, code);
+        try {
+          await this.mailer.sendConfirmationCode(body.email, code);
+        } catch {
+          throw new ServiceUnavailableException(
+            'The Email Service is currently unavailable.',
+          );
+        }
 
         return {
           confirmationRequired: true,
@@ -65,6 +75,7 @@ export class AuthService {
         };
       }
 
+      // Confirmation is OFF. Save the user as active
       const user = await this.prisma.user.create({
         data: { email: body.email, passwordHash, status: 'active' },
         select: { id: true, email: true, status: true },
