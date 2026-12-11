@@ -13,7 +13,13 @@ import { RegisterBody } from './register.schema.js';
 import { ConfigService } from '@nestjs/config';
 import { Env } from '../config/env.schema.js';
 import { randomUUID } from 'node:crypto';
-import { generateOtp, hashOtp, verifyOtp } from './secrets.js';
+import {
+  generateOtp,
+  generateToken,
+  hashOtp,
+  hashToken,
+  verifyOtp,
+} from './secrets.js';
 import { MailService } from '../mail/mail.service.js';
 import { ConfirmBody } from './confirm.schema.js';
 
@@ -40,7 +46,13 @@ export class AuthService {
       if (confirmationOn) {
         const attemptId = randomUUID();
         const method = this.config.get('REGISTRATION_CONFIRMATION_METHOD');
-        const code = generateOtp();
+        const key = this.config.get('SECRETS_HMAC_KEY');
+        const secret = method === 'otp' ? generateOtp() : generateToken();
+        const secretHash =
+          method === 'otp'
+            ? hashOtp(key, attemptId, secret)
+            : hashToken(key, secret);
+
         const now = new Date();
         const expiryTime = new Date(now.getTime() + CODE_TTL_SECONDS * 1000);
 
@@ -54,11 +66,7 @@ export class AuthService {
               id: attemptId,
               userId: user.id,
               method,
-              secretHash: hashOtp(
-                this.config.get('SECRETS_HMAC_KEY'),
-                attemptId,
-                code,
-              ),
+              secretHash,
               lastSentAt: now,
               expiresAt: expiryTime,
             },
@@ -66,7 +74,11 @@ export class AuthService {
         });
 
         try {
-          await this.mailer.sendConfirmationCode(body.email, code);
+          if (method === 'otp') {
+            await this.mailer.sendConfirmationCode(body.email, secret);
+          } else {
+            await this.mailer.sendConfirmationLink(body.email, secret);
+          }
         } catch {
           throw new ServiceUnavailableException(
             'The Email Service is currently unavailable.',
@@ -102,9 +114,18 @@ export class AuthService {
   }
 
   async confirmRegistration(body: ConfirmBody) {
-    const challenge = await this.prisma.registrationChallenge.findUnique({
-      where: { id: body.attemptId },
-    });
+    const key = this.config.get('SECRETS_HMAC_KEY');
+
+    // token → hash it and let the unique index find the row
+    // code  → find the row by its id
+    const challenge =
+      'token' in body
+        ? await this.prisma.registrationChallenge.findUnique({
+            where: { secretHash: hashToken(key, body.token) },
+          })
+        : await this.prisma.registrationChallenge.findUnique({
+            where: { id: body.attemptId },
+          });
 
     // 1. no such attempt,  already used, or expired → 400
     if (
@@ -124,20 +145,22 @@ export class AuthService {
     }
 
     // 3. compare the typed code with the stored hash (your helper from S13)
-    const codeIsRight = verifyOtp(
-      this.config.get('SECRETS_HMAC_KEY'),
-      body.attemptId,
-      body.code,
-      challenge.secretHash,
-    );
+    if ('code' in body) {
+      const codeIsRight = verifyOtp(
+        this.config.get('SECRETS_HMAC_KEY'),
+        body.attemptId,
+        body.code,
+        challenge.secretHash,
+      );
 
-    if (!codeIsRight) {
-      await this.prisma.registrationChallenge.update({
-        where: { id: challenge.id },
-        data: { attempts: { increment: 1 } },
-      });
+      if (!codeIsRight) {
+        await this.prisma.registrationChallenge.update({
+          where: { id: challenge.id },
+          data: { attempts: { increment: 1 } },
+        });
 
-      throw new BadRequestException(INVALID_CODE_MESSAGE);
+        throw new BadRequestException(INVALID_CODE_MESSAGE);
+      }
     }
 
     // right code → use up the attempt and activate the user: both, or neither

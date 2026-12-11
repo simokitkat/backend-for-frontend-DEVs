@@ -27,6 +27,7 @@ export default defineConfig({
       SMTP_HOST: 'localhost',
       SMTP_PORT: '1025',
       MAIL_FROM: 'no-reply@example.com',
+      CONFIRM_EMAIL_URL: 'http://localhost:5173/confirm-email',
     },
     fileParallelism: false, // one test file at a time: they share one database
   },

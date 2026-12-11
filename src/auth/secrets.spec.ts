@@ -1,4 +1,10 @@
-import { generateOtp, hashOtp, verifyOtp } from './secrets.js';
+import {
+  generateOtp,
+  generateToken,
+  hashOtp,
+  hashToken,
+  verifyOtp,
+} from './secrets.js';
 
 describe('generateOtp', () => {
   it('checks that the generated Otp is 6 digit long', () => {
@@ -45,5 +51,37 @@ describe('verifyOtp', () => {
 
   it('rejects a too-short code without crashing', () => {
     expect(verifyOtp('test-key', 'attempt-1', '1', stored)).toBe(false);
+  });
+});
+
+describe('generateToken', () => {
+  it('makes 43 URL-safe characters', () => {
+    // base64url uses only A–Z, a–z, 0–9, - and _; 32 bytes always give 43 of them
+    expect(generateToken()).toMatch(/^[A-Za-z0-9_-]{43}$/);
+  });
+
+  it('makes a different token every time', () => {
+    expect(generateToken()).not.toBe(generateToken());
+  });
+});
+
+describe('hashToken', () => {
+  it('gives the same hash for the same key and token', () => {
+    // S18.4 depends on this: the hash of the token from the request must equal the stored hash
+    expect(hashToken('test-key', 'some-token')).toBe(
+      hashToken('test-key', 'some-token'),
+    );
+  });
+
+  it('gives a different hash with a different key', () => {
+    // without the server's key, nobody can work out the hash from a token
+    expect(hashToken('test-key', 'some-token')).not.toBe(
+      hashToken('other-key', 'some-token'),
+    );
+  });
+
+  it('is 64 hex characters', () => {
+    // sha256 gives 32 bytes, and hex writes each byte as 2 characters
+    expect(hashToken('test-key', 'some-token')).toMatch(/^[0-9a-f]{64}$/);
   });
 });

@@ -22,4 +22,15 @@ export class MailService {
       text: `This is your code: ${code}`,
     });
   }
+
+  async sendConfirmationLink(to: string, token: string) {
+    const link = `${this.config.get('CONFIRM_EMAIL_URL')}?token=${token}`;
+
+    await this.transporter.sendMail({
+      from: this.config.get('MAIL_FROM'),
+      to,
+      subject: 'Your confirmation link',
+      text: `Open this link to confirm your email: ${link}`,
+    });
+  }
 }
