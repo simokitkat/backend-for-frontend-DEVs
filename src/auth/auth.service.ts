@@ -9,6 +9,7 @@ import {
 import argon2 from 'argon2';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { Prisma } from '../generated/prisma/client.js';
+import type { ChallengeMethod } from '../generated/prisma/enums.js';
 import { RegisterBody } from './register.schema.js';
 import { ConfigService } from '@nestjs/config';
 import { Env } from '../config/env.schema.js';
@@ -22,12 +23,15 @@ import {
 } from './secrets.js';
 import { MailService } from '../mail/mail.service.js';
 import { ConfirmBody } from './confirm.schema.js';
+import { ResendBody } from './resend.schema.js';
 
 const CODE_TTL_SECONDS = 600; // the code lives 10 minutes
 const RESEND_AFTER_SECONDS = 60; // a new code may be asked for after 1 minute
 const INVALID_CODE_MESSAGE = "This code doesn't work or has expired";
 const MAX_WRONG_CODES = 5;
 const TOO_MANY_TRIES_MESSAGE = 'You made too many incorrect attempts';
+const NOTHING_TO_RESEND_MESSAGE = 'No pending registration for this email';
+const RESEND_TOO_SOON_MESSAGE = 'Please wait a minute before asking again';
 
 @Injectable()
 export class AuthService {
@@ -46,12 +50,7 @@ export class AuthService {
       if (confirmationOn) {
         const attemptId = randomUUID();
         const method = this.config.get('REGISTRATION_CONFIRMATION_METHOD');
-        const key = this.config.get('SECRETS_HMAC_KEY');
-        const secret = method === 'otp' ? generateOtp() : generateToken();
-        const secretHash =
-          method === 'otp'
-            ? hashOtp(key, attemptId, secret)
-            : hashToken(key, secret);
+        const { secret, secretHash } = this.makeSecret(method, attemptId);
 
         const now = new Date();
         const expiryTime = new Date(now.getTime() + CODE_TTL_SECONDS * 1000);
@@ -73,17 +72,7 @@ export class AuthService {
           });
         });
 
-        try {
-          if (method === 'otp') {
-            await this.mailer.sendConfirmationCode(body.email, secret);
-          } else {
-            await this.mailer.sendConfirmationLink(body.email, secret);
-          }
-        } catch {
-          throw new ServiceUnavailableException(
-            'The Email Service is currently unavailable.',
-          );
-        }
+        await this.sendSecret(method, body.email, secret);
 
         return {
           confirmationRequired: true,
@@ -185,5 +174,99 @@ export class AuthService {
     });
 
     return user;
+  }
+
+  async resendConfirmation(body: ResendBody) {
+    // "find the challenge whose user has this email": Prisma joins users for us
+    const challenge = await this.prisma.registrationChallenge.findFirst({
+      where: { user: { email: body.email } },
+    });
+
+    // unknown email, registered with confirmation off, or already confirmed → one 400
+    // expired or locked (5 wrong codes) is NOT refused: a resend is how the user gets out of those
+    if (!challenge || challenge.consumedAt) {
+      throw new BadRequestException(NOTHING_TO_RESEND_MESSAGE);
+    }
+
+    // the last message must be at least 60 s old
+    const cutoff = new Date(Date.now() - RESEND_AFTER_SECONDS * 1000);
+    if (challenge.lastSentAt > cutoff) {
+      throw new HttpException(
+        RESEND_TOO_SOON_MESSAGE,
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+
+    // the row's own method, not config: works even if the flag or the method changed since registration
+    const { secret, secretHash } = this.makeSecret(
+      challenge.method,
+      challenge.id,
+    );
+    const now = new Date();
+
+    // ONE update: new secret (the old one stops matching), attempts back to 0, TTL restarted.
+    // The where repeats the 60 s rule, so of two resends at the same moment only one changes the row (as in S17)
+    const updated = await this.prisma.registrationChallenge.updateMany({
+      where: {
+        id: challenge.id,
+        consumedAt: null,
+        lastSentAt: { lte: cutoff },
+      },
+      data: {
+        secretHash,
+        attempts: 0,
+        lastSentAt: now,
+        expiresAt: new Date(now.getTime() + CODE_TTL_SECONDS * 1000),
+      },
+    });
+
+    // 0 rows → another resend got there a moment ago
+    if (updated.count === 0) {
+      throw new HttpException(
+        RESEND_TOO_SOON_MESSAGE,
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+
+    await this.sendSecret(challenge.method, body.email, secret);
+
+    return {
+      confirmationRequired: true,
+      method: challenge.method,
+      attemptId: challenge.id, // one row per user: the id never changes
+      expiresInSeconds: CODE_TTL_SECONDS,
+      resendAfterSeconds: RESEND_AFTER_SECONDS,
+    };
+  }
+
+  // a code or a token, plus its hash; used by register and by resend
+  private makeSecret(method: ChallengeMethod, attemptId: string) {
+    const key = this.config.get('SECRETS_HMAC_KEY');
+    const secret = method === 'otp' ? generateOtp() : generateToken();
+    const secretHash =
+      method === 'otp'
+        ? hashOtp(key, attemptId, secret)
+        : hashToken(key, secret);
+
+    return { secret, secretHash };
+  }
+
+  // mails the code or the link; any mail error becomes 503 (S16)
+  private async sendSecret(
+    method: ChallengeMethod,
+    email: string,
+    secret: string,
+  ) {
+    try {
+      if (method === 'otp') {
+        await this.mailer.sendConfirmationCode(email, secret);
+      } else {
+        await this.mailer.sendConfirmationLink(email, secret);
+      }
+    } catch {
+      throw new ServiceUnavailableException(
+        'The Email Service is currently unavailable.',
+      );
+    }
   }
 }
