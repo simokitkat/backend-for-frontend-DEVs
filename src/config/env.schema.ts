@@ -14,7 +14,9 @@ export const envSchema = z.object({
   SMTP_PORT: z.coerce.number().min(1),
   MAIL_FROM: z.string().email(),
 
-  CONFIRM_EMAIL_URL: z.url(), // the frontend page the link opens
+  CONFIRM_EMAIL_URL: z.url(),
+
+  REGISTER_RATE_LIMIT: z.coerce.number().int().min(1).default(5), // requests per IP per minute, on register and on resend
 });
 
 export type Env = z.infer<typeof envSchema>;

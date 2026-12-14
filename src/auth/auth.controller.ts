@@ -1,15 +1,24 @@
-import { Body, Controller, HttpCode, Post, Res } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  HttpCode,
+  Post,
+  Res,
+  UseGuards,
+} from '@nestjs/common';
 import { AuthService } from './auth.service.js';
 import { registerSchema, type RegisterBody } from './register.schema.js';
 import { type Response } from 'express';
 import { type ConfirmBody, confirmSchema } from './confirm.schema.js';
 import { type ResendBody, resendSchema } from './resend.schema.js';
+import { ThrottlerGuard } from '@nestjs/throttler';
 
 @Controller('auth')
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
   @Post('register')
+  @UseGuards(ThrottlerGuard)
   async register(
     @Body({ schema: registerSchema }) body: RegisterBody,
     @Res({ passthrough: true }) res: Response,
@@ -32,6 +41,7 @@ export class AuthController {
 
   @Post('register/resend')
   @HttpCode(202)
+  @UseGuards(ThrottlerGuard)
   async resend(@Body({ schema: resendSchema }) body: ResendBody) {
     return this.authService.resendConfirmation(body);
   }

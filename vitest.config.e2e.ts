@@ -28,6 +28,7 @@ export default defineConfig({
       SMTP_PORT: '1025',
       MAIL_FROM: 'no-reply@example.com',
       CONFIRM_EMAIL_URL: 'http://localhost:5173/confirm-email',
+      REGISTER_RATE_LIMIT: '1000', // far above what one test file sends in a minute, so the existing tests never hit the limit
     },
     fileParallelism: false, // one test file at a time: they share one database
   },
