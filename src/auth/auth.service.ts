@@ -4,6 +4,7 @@ import {
   HttpException,
   HttpStatus,
   Injectable,
+  Logger,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import argon2 from 'argon2';
@@ -35,6 +36,9 @@ const RESEND_TOO_SOON_MESSAGE = 'Please wait a minute before asking again';
 
 @Injectable()
 export class AuthService {
+  // Nest's built-in printer; every line it prints is tagged [AuthService].
+  private readonly logger = new Logger(AuthService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly config: ConfigService<Env, true>,
@@ -72,7 +76,10 @@ export class AuthService {
           });
         });
 
-        await this.sendSecret(method, body.email, secret);
+        // the rows are saved; logged before sending, so a mail failure later still shows this line
+        this.logger.log(`Registration pending: attempt ${attemptId}`);
+
+        await this.sendSecret(method, attemptId, body.email, secret);
 
         return {
           confirmationRequired: true,
@@ -89,12 +96,16 @@ export class AuthService {
         select: { id: true, email: true, status: true },
       });
 
+      this.logger.log(`Registration done (no confirmation): user ${user.id}`);
+
       return user;
     } catch (err) {
       if (
         err instanceof Prisma.PrismaClientKnownRequestError &&
         err.code === 'P2002'
       ) {
+        // no id to name here: the new row was never created
+        this.logger.warn('Registration refused: email already registered');
         throw new ConflictException('Email is already registered');
       }
 
@@ -122,11 +133,15 @@ export class AuthService {
       challenge.consumedAt ||
       challenge.expiresAt.getTime() <= Date.now()
     ) {
+      this.logger.warn(
+        `Confirmation refused: attempt ${challenge?.id ?? 'unknown'} not found, already used or expired`,
+      );
       throw new BadRequestException(INVALID_CODE_MESSAGE);
     }
 
     // 2. locked by 5 wrong codes → 429, even if this code is right
     if (challenge.attempts >= MAX_WRONG_CODES) {
+      this.logger.warn(`Confirmation refused: attempt ${challenge.id} locked`);
       throw new HttpException(
         TOO_MANY_TRIES_MESSAGE,
         HttpStatus.TOO_MANY_REQUESTS,
@@ -143,11 +158,15 @@ export class AuthService {
       );
 
       if (!codeIsRight) {
-        await this.prisma.registrationChallenge.update({
+        // update returns the changed row, so the log shows the real count
+        const counted = await this.prisma.registrationChallenge.update({
           where: { id: challenge.id },
           data: { attempts: { increment: 1 } },
         });
 
+        this.logger.warn(
+          `Confirmation refused: wrong code for attempt ${challenge.id} (${counted.attempts} of ${MAX_WRONG_CODES})`,
+        );
         throw new BadRequestException(INVALID_CODE_MESSAGE);
       }
     }
@@ -161,6 +180,9 @@ export class AuthService {
 
       // 0 rows → another request used this attempt a moment ago
       if (consumed.count === 0) {
+        this.logger.warn(
+          `Confirmation refused: attempt ${challenge.id} used by a parallel request`,
+        );
         throw new BadRequestException(INVALID_CODE_MESSAGE);
       }
 
@@ -172,6 +194,10 @@ export class AuthService {
         select: { id: true, email: true, status: true }, // never send the password hash
       });
     });
+
+    this.logger.log(
+      `Registration confirmed: user ${user.id} (attempt ${challenge.id})`,
+    );
 
     return user;
   }
@@ -228,7 +254,7 @@ export class AuthService {
       );
     }
 
-    await this.sendSecret(challenge.method, body.email, secret);
+    await this.sendSecret(challenge.method, challenge.id, body.email, secret);
 
     return {
       confirmationRequired: true,
@@ -252,8 +278,10 @@ export class AuthService {
   }
 
   // mails the code or the link; any mail error becomes 503 (S16)
+  // attemptId is only for the log line: register and resend both pass it, so one place logs every send
   private async sendSecret(
     method: ChallengeMethod,
+    attemptId: string,
     email: string,
     secret: string,
   ) {
@@ -263,7 +291,12 @@ export class AuthService {
       } else {
         await this.mailer.sendConfirmationLink(email, secret);
       }
+      this.logger.log(`Confirmation ${method} sent: attempt ${attemptId}`);
     } catch {
+      // the error itself is not logged: an SMTP error can quote the recipient's address
+      this.logger.warn(
+        `Confirmation ${method} failed to send: attempt ${attemptId}`,
+      );
       throw new ServiceUnavailableException(
         'The Email Service is currently unavailable.',
       );
