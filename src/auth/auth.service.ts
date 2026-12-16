@@ -148,7 +148,7 @@ export class AuthService {
       );
     }
 
-    // 3. compare the typed code with the stored hash (your helper from S13)
+    // 3. compare the typed code with the stored hash
     if ('code' in body) {
       const codeIsRight = verifyOtp(
         this.config.get('SECRETS_HMAC_KEY'),
@@ -231,7 +231,7 @@ export class AuthService {
     const now = new Date();
 
     // ONE update: new secret (the old one stops matching), attempts back to 0, TTL restarted.
-    // The where repeats the 60 s rule, so of two resends at the same moment only one changes the row (as in S17)
+    // The where repeats the 60 s rule, so of two resends at the same moment only one changes the row
     const updated = await this.prisma.registrationChallenge.updateMany({
       where: {
         id: challenge.id,
@@ -277,7 +277,7 @@ export class AuthService {
     return { secret, secretHash };
   }
 
-  // mails the code or the link; any mail error becomes 503 (S16)
+  // mails the code or the link; any mail error becomes 503
   // attemptId is only for the log line: register and resend both pass it, so one place logs every send
   private async sendSecret(
     method: ChallengeMethod,
