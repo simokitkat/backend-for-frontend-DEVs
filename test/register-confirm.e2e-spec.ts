@@ -1,5 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { INestApplication } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import request from 'supertest';
 import { App } from 'supertest/types.js';
 import { randomUUID } from 'node:crypto';
@@ -153,6 +154,21 @@ describe('POST /auth/register/confirm (e2e)', () => {
     const fifth = await confirm({ attemptId, code });
 
     expect(fifth.status).toBe(200); // the course: "the fifth attempt can still succeed"
+  });
+
+  it('works without ever reading the confirmation flag', async () => {
+    const { attemptId, code } = await register();
+    const config = app.get(ConfigService);
+    const getSpy = vi.spyOn(config, 'get'); // records every setting the app reads from now on
+
+    const res = await confirm({ attemptId, code });
+
+    expect(res.status).toBe(200);
+    // the flag only decides NEW registrations; a pending user can still confirm after it is turned off
+    expect(getSpy).not.toHaveBeenCalledWith(
+      'REGISTRATION_CONFIRMATION_ENABLED',
+    );
+    getSpy.mockRestore();
   });
 
   it('lets only one of two right confirms succeed, even when both read the row before either wrote', async () => {

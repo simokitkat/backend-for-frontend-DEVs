@@ -128,4 +128,24 @@ describe('POST /auth/register/confirm with a link token (e2e)', () => {
     });
     expect(user.status).toBe('pending'); // too late: nothing was activated
   });
+
+  it('kills the old link after a resend, and the new link works', async () => {
+    const { res: registered, token: oldToken } = await register();
+    await prisma.registrationChallenge.update({
+      where: { id: registered.body.attemptId },
+      data: { lastSentAt: new Date(Date.now() - 61_000) }, // pretend the link went out 61 s ago, so resend is allowed
+    });
+
+    const resent = await request(app.getHttpServer())
+      .post('/auth/register/resend')
+      .send({ email: newUser.email });
+    expect(resent.status).toBe(202);
+    const newToken = sendConfirmationLink.mock.lastCall?.[1]; // the token in the new email
+
+    const withOld = await confirm({ token: oldToken });
+    expect(withOld.status).toBe(400); // the course: a resend consumes the old token (its hash was overwritten)
+
+    const withNew = await confirm({ token: newToken });
+    expect(withNew.status).toBe(200);
+  });
 });

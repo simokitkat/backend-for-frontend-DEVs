@@ -16,8 +16,10 @@ describe('POST /auth/register with confirmation on (e2e)', () => {
   let app: INestApplication<App>;
   let prisma: PrismaService;
 
-  // a fake sendConfirmationCode that each test can control
-  const sendConfirmationCode = vi.fn(async () => {});
+  // a fake sendConfirmationCode that each test can control; it also remembers each code it "sent"
+  const sendConfirmationCode = vi.fn<
+    (email: string, code: string) => Promise<void>
+  >(async () => {});
 
   beforeAll(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
@@ -117,5 +119,29 @@ describe('POST /auth/register with confirmation on (e2e)', () => {
       .post('/auth/register')
       .send(newUser);
     expect(second.status).toBe(409); // the email is taken; the user's way forward is resend (S19)
+  });
+
+  it('lets the user resend right away after a 503, and the new code works', async () => {
+    sendConfirmationCode.mockRejectedValueOnce(new Error('SMTP is down')); // the registration email fails
+
+    const registered = await request(app.getHttpServer())
+      .post('/auth/register')
+      .send(newUser);
+    expect(registered.status).toBe(503);
+    const challenge = await prisma.registrationChallenge.findFirstOrThrow(); // the kept attempt (503 has no attemptId in its body)
+
+    // no clock trick here: nothing was sent, so the 60 s wait must not apply
+    const resent = await request(app.getHttpServer())
+      .post('/auth/register/resend')
+      .send({ email: newUser.email });
+
+    expect(resent.status).toBe(202); // not 429: the course's way forward after a 503 is a resend
+    const code = sendConfirmationCode.mock.lastCall?.[1]; // the code of the email that did go out
+
+    const confirmed = await request(app.getHttpServer())
+      .post('/auth/register/confirm')
+      .send({ attemptId: challenge.id, code });
+
+    expect(confirmed.status).toBe(200); // the user finishes registration with the resent code
   });
 });

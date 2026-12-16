@@ -297,6 +297,16 @@ export class AuthService {
       this.logger.warn(
         `Confirmation ${method} failed to send: attempt ${attemptId}`,
       );
+
+      // no message went out, so the 60 s wait doesn't apply: move "last sent" back by 60 s,
+      // so the user's next resend is allowed at once instead of getting 429
+      await this.prisma.registrationChallenge.update({
+        where: { id: attemptId },
+        data: {
+          lastSentAt: new Date(Date.now() - RESEND_AFTER_SECONDS * 1000),
+        },
+      });
+
       throw new ServiceUnavailableException(
         'The Email Service is currently unavailable.',
       );

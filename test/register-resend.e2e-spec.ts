@@ -236,6 +236,22 @@ describe('POST /auth/register/resend (e2e)', () => {
     expect(res.status).toBe(503); // the same answer as a failed registration email (S16)
   });
 
+  it('lets the next resend through right away after a failed one, and its code works', async () => {
+    const { attemptId } = await register();
+    await allowResend(attemptId);
+    sendConfirmationCode.mockRejectedValueOnce(new Error('SMTP is down')); // the next send fails
+
+    const failed = await resend();
+    expect(failed.status).toBe(503);
+
+    const again = await resend(); // right away: no clock trick
+
+    expect(again.status).toBe(202); // not 429: the failed email never reached the user, so no wait
+    const newCode = sendConfirmationCode.mock.lastCall?.[1];
+    const confirmed = await confirm({ attemptId, code: newCode });
+    expect(confirmed.status).toBe(200); // the code that did go out works
+  });
+
   it('lets only one of two resends through, even when both read the row before either wrote', async () => {
     const { attemptId } = await register();
     await allowResend(attemptId);
